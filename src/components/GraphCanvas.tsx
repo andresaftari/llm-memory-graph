@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const ForceGraph2D = dynamic(() => import("react-force-graph-2d"), {
   ssr: false,
@@ -46,10 +46,10 @@ interface Props {
 
 // Pixel radii — completely independent of `val`
 const RADIUS: Record<GraphNode["type"], number> = {
-  hub:          7,
-  memory:       5,
-  topic:        4,
-  knowledge:    2.5,
+  hub: 7,
+  memory: 5,
+  topic: 4,
+  knowledge: 2.5,
   conversation: 1.8,
 };
 
@@ -72,7 +72,7 @@ export default function GraphCanvas({
   filterTypes,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // biome-ignore lint/suspicious/noExplicitAny: react-force-graph-2d has no exported ref type
   const graphRef = useRef<any>(null);
   const forcesConfigured = useRef(false);
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
@@ -82,7 +82,7 @@ export default function GraphCanvas({
     const update = () => {
       if (containerRef.current) {
         setDimensions({
-          width:  containerRef.current.offsetWidth,
+          width: containerRef.current.offsetWidth,
           height: containerRef.current.offsetHeight,
         });
       }
@@ -113,11 +113,18 @@ export default function GraphCanvas({
   const filtered = {
     nodes: data.nodes.filter((n) => filterTypes.has(n.type)),
     links: data.edges.filter((e) => {
-      const sId = typeof e.source === "object" ? (e.source as GraphNode).id : e.source;
-      const tId = typeof e.target === "object" ? (e.target as GraphNode).id : e.target;
+      const sId =
+        typeof e.source === "object" ? (e.source as GraphNode).id : e.source;
+      const tId =
+        typeof e.target === "object" ? (e.target as GraphNode).id : e.target;
       const sNode = data.nodes.find((n) => n.id === sId);
       const tNode = data.nodes.find((n) => n.id === tId);
-      return sNode && tNode && filterTypes.has(sNode.type) && filterTypes.has(tNode.type);
+      return (
+        sNode &&
+        tNode &&
+        filterTypes.has(sNode.type) &&
+        filterTypes.has(tNode.type)
+      );
     }),
   };
 
@@ -126,10 +133,10 @@ export default function GraphCanvas({
       const x = node.x ?? 0;
       const y = node.y ?? 0;
       const r = RADIUS[node.type] ?? 2;
-      const isSelected    = node.id === selectedId;
+      const isSelected = node.id === selectedId;
       const isHighlighted = highlightIds.has(node.id);
-      const hasSelection  = selectedId !== null || highlightIds.size > 0;
-      const dim           = hasSelection && !isSelected && !isHighlighted;
+      const hasSelection = selectedId !== null || highlightIds.size > 0;
+      const dim = hasSelection && !isSelected && !isHighlighted;
 
       // ── Outer glow (hub / topic / memory / selected / highlighted) ──────────
       const wantsGlow =
@@ -163,8 +170,12 @@ export default function GraphCanvas({
       // ── Inner highlight (glass / bubble effect) ────────────────────────────
       if (!dim && r >= 2.5) {
         const hiGrd = ctx.createRadialGradient(
-          x - r * 0.28, y - r * 0.32, 0,
-          x,            y,            r,
+          x - r * 0.28,
+          y - r * 0.32,
+          0,
+          x,
+          y,
+          r,
         );
         hiGrd.addColorStop(0, "rgba(255,255,255,0.28)");
         hiGrd.addColorStop(0.5, "rgba(255,255,255,0.06)");
@@ -176,7 +187,13 @@ export default function GraphCanvas({
       }
 
       // ── Stroke ring (hub / topic / selected) ─────────────────────────────
-      if (!dim && (node.type === "hub" || node.type === "topic" || node.type === "memory" || isSelected)) {
+      if (
+        !dim &&
+        (node.type === "hub" ||
+          node.type === "topic" ||
+          node.type === "memory" ||
+          isSelected)
+      ) {
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.strokeStyle = isSelected
@@ -189,7 +206,8 @@ export default function GraphCanvas({
       ctx.globalAlpha = 1;
 
       // ── Label ─────────────────────────────────────────────────────────────
-      const isImportant = node.type === "hub" || node.type === "topic" || node.type === "memory";
+      const isImportant =
+        node.type === "hub" || node.type === "topic" || node.type === "memory";
       const showLabel =
         !dim &&
         (isImportant || isSelected || isHighlighted || globalScale > 2.5);
@@ -197,19 +215,24 @@ export default function GraphCanvas({
       if (showLabel) {
         // Screen-space font size: stays readable regardless of zoom
         const screenPx =
-          node.type === "hub"    ? 12 :
-          node.type === "topic"  ? 10 :
-          node.type === "memory" ? 10 : 9;
+          node.type === "hub"
+            ? 12
+            : node.type === "topic"
+              ? 10
+              : node.type === "memory"
+                ? 10
+                : 9;
 
         const px = screenPx / globalScale;
         ctx.font = `${px}px Inter, ui-sans-serif, sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
 
-        const maxChars = node.type === "hub" ? 22 : node.type === "topic" ? 26 : 28;
+        const maxChars =
+          node.type === "hub" ? 22 : node.type === "topic" ? 26 : 28;
         const text =
           node.label.length > maxChars
-            ? node.label.slice(0, maxChars - 1) + "…"
+            ? `${node.label.slice(0, maxChars - 1)}…`
             : node.label;
 
         const gap = (r + 3) / globalScale;
@@ -222,8 +245,8 @@ export default function GraphCanvas({
         ctx.fillStyle = isSelected
           ? "#ffffff"
           : isImportant
-          ? "rgba(255,255,255,0.88)"
-          : "rgba(255,255,255,0.60)";
+            ? "rgba(255,255,255,0.88)"
+            : "rgba(255,255,255,0.60)";
         ctx.fillText(text, x, textY);
       }
 
@@ -234,11 +257,19 @@ export default function GraphCanvas({
 
   const linkColor = useCallback(
     (link: GraphEdge) => {
-      const sId = typeof link.source === "object" ? (link.source as GraphNode).id : link.source;
-      const tId = typeof link.target === "object" ? (link.target as GraphNode).id : link.target;
+      const sId =
+        typeof link.source === "object"
+          ? (link.source as GraphNode).id
+          : link.source;
+      const tId =
+        typeof link.target === "object"
+          ? (link.target as GraphNode).id
+          : link.target;
       const active =
-        highlightIds.has(sId) || highlightIds.has(tId) ||
-        sId === selectedId   || tId === selectedId;
+        highlightIds.has(sId) ||
+        highlightIds.has(tId) ||
+        sId === selectedId ||
+        tId === selectedId;
       if (active) return "rgba(255,255,255,0.5)";
       if (selectedId || highlightIds.size > 0) return "rgba(255,255,255,0.04)";
       return "rgba(255,255,255,0.10)";
@@ -248,11 +279,19 @@ export default function GraphCanvas({
 
   const linkWidth = useCallback(
     (link: GraphEdge) => {
-      const sId = typeof link.source === "object" ? (link.source as GraphNode).id : link.source;
-      const tId = typeof link.target === "object" ? (link.target as GraphNode).id : link.target;
+      const sId =
+        typeof link.source === "object"
+          ? (link.source as GraphNode).id
+          : link.source;
+      const tId =
+        typeof link.target === "object"
+          ? (link.target as GraphNode).id
+          : link.target;
       const active =
-        highlightIds.has(sId) || highlightIds.has(tId) ||
-        sId === selectedId   || tId === selectedId;
+        highlightIds.has(sId) ||
+        highlightIds.has(tId) ||
+        sId === selectedId ||
+        tId === selectedId;
       return active ? 1.2 : 0.4;
     },
     [selectedId, highlightIds],

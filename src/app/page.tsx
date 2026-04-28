@@ -1,65 +1,134 @@
-import Image from "next/image";
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import GraphCanvas, {
+  type GraphEdge,
+  type GraphNode,
+} from "@/components/GraphCanvas";
+import NodePanel from "@/components/NodePanel";
+import Toolbar from "@/components/Toolbar";
+
+interface GraphData {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+
+const ALL_TYPES = new Set([
+  "hub",
+  "topic",
+  "knowledge",
+  "conversation",
+  "memory",
+]);
 
 export default function Home() {
+  const [data, setData] = useState<GraphData | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [filterTypes, setFilterTypes] = useState<Set<string>>(
+    new Set(ALL_TYPES),
+  );
+
+  useEffect(() => {
+    fetch("/graph-data.json")
+      .then((r) => r.json())
+      .then((d: GraphData) => setData(d));
+  }, []);
+
+  const selectedNode = useMemo(
+    () => data?.nodes.find((n) => n.id === selectedId) ?? null,
+    [data, selectedId],
+  );
+
+  const { highlightIds, neighbourCount } = useMemo(() => {
+    if (!data) return { highlightIds: new Set<string>(), neighbourCount: 0 };
+
+    const ids = new Set<string>();
+    let count = 0;
+
+    if (selectedId) {
+      for (const e of data.edges) {
+        const s =
+          typeof e.source === "object" ? (e.source as GraphNode).id : e.source;
+        const t =
+          typeof e.target === "object" ? (e.target as GraphNode).id : e.target;
+        if (s === selectedId) {
+          ids.add(t);
+          count++;
+        } else if (t === selectedId) {
+          ids.add(s);
+          count++;
+        }
+      }
+    }
+
+    if (search.trim()) {
+      const q = search.toLowerCase();
+      for (const n of data.nodes) {
+        if (
+          n.label.toLowerCase().includes(q) ||
+          n.tags.some((tag) => tag.toLowerCase().includes(q))
+        ) {
+          ids.add(n.id);
+        }
+      }
+    }
+
+    return { highlightIds: ids, neighbourCount: count };
+  }, [data, selectedId, search]);
+
+  function toggleType(type: string) {
+    setFilterTypes((prev) => {
+      const next = new Set(prev);
+      if (next.has(type)) next.delete(type);
+      else next.add(type);
+      return next;
+    });
+  }
+
+  function handleNodeClick(node: GraphNode) {
+    setSelectedId((prev) => (prev === node.id ? null : node.id));
+  }
+
+  const visibleNodes = data
+    ? data.nodes.filter((n) => filterTypes.has(n.type)).length
+    : 0;
+
+  if (!data) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-[#09090b] text-sm text-zinc-500">
+        Loading graph data…
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="flex h-screen flex-col overflow-hidden bg-[#09090b]">
+      <Toolbar
+        search={search}
+        onSearch={setSearch}
+        filterTypes={filterTypes}
+        onToggleType={toggleType}
+        totalNodes={data.nodes.length}
+        totalEdges={data.edges.length}
+        visibleNodes={visibleNodes}
+      />
+      <div className="flex flex-1 overflow-hidden">
+        <div className="flex-1 overflow-hidden">
+          <GraphCanvas
+            data={data}
+            selectedId={selectedId}
+            highlightIds={highlightIds}
+            onNodeClick={handleNodeClick}
+            filterTypes={filterTypes}
+          />
+        </div>
+        <NodePanel
+          node={selectedNode}
+          neighbourCount={neighbourCount}
+          onClose={() => setSelectedId(null)}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+      </div>
     </div>
   );
 }
