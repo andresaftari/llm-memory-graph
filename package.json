@@ -6,13 +6,16 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "parse-vault": "node scripts/parse-vault.mjs",
     "lint": "biome check",
     "format": "biome format --write"
   },
   "dependencies": {
+    "d3": "^7.9.0",
     "next": "16.2.4",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "react-force-graph-2d": "^1.29.1"
   },
   "devDependencies": {
     "@biomejs/biome": "2.2.0",
